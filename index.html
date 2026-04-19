@@ -1,0 +1,254 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Expense Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Segoe UI', sans-serif;
+      background: #f4f4f4;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: auto;
+      background: white;
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+
+    input, select, button {
+      padding: 10px;
+      margin: 10px 0;
+      width: 100%;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    button {
+      background: #2563eb;
+      color: white;
+      cursor: pointer;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .card {
+      padding: 15px;
+      border-radius: 10px;
+      text-align: center;
+      color: white;
+    }
+
+    .blue { background: #3b82f6; }
+    .red { background: #ef4444; }
+    .green { background: #22c55e; }
+    .yellow { background: #eab308; }
+
+    #alertBox {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 10px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .expense-item {
+      background: #f9fafb;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 15px;
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1 style="font-family: 'Freestyle Script', cursive; text-shadow: 2px 2px 4px gray; font-size: 60px;">Expense Tracker</h1>
+
+  <input type="number" id="monthlyBudget" placeholder="Enter Monthly Budget" value="">
+  <input type="text" id="itemName" placeholder="Enter Item Name" oninput="this.value = this.value.charAt(0).toUpperCase() + this.value.slice(1).toLowerCase()">
+  <input type="number" id="amount" placeholder="Enter Amount">
+
+  <button onclick="addExpense()">Add Expense</button>
+
+  <select id="monthFilter" onchange="displayExpenses()"></select>
+
+  <div class="cards">
+    <div class="card blue">
+      <h3>Monthly Budget</h3>
+      <p id="budgetText">₹0</p>
+    </div>
+
+    <div class="card red">
+      <h3>Spent Amount</h3>
+      <p id="spentText">₹0</p>
+    </div>
+
+    <div class="card green">
+      <h3>Remaining Budget</h3>
+      <p id="remainingText">₹0</p>
+    </div>
+
+    <div class="card yellow">
+      <h3>Budget Used</h3>
+      <p id="usedText">0%</p>
+    </div>
+  </div>
+
+  <div id="alertBox">No Alert</div>
+
+  <h2>Expense History</h2>
+  <div id="expenseList"></div>
+</div>
+
+<script>
+  let expenses = JSON.parse(localStorage.getItem("expenses")) || [];
+  let monthlyBudgets = JSON.parse(localStorage.getItem("monthlyBudgets")) || {};
+
+  const currentDate = new Date();
+
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+
+  const currentMonthKey = `${monthNames[currentDate.getMonth()]}-${currentDate.getFullYear()}`;
+
+  function saveData() {
+    localStorage.setItem("expenses", JSON.stringify(expenses));
+    localStorage.setItem("monthlyBudgets", JSON.stringify(monthlyBudgets));
+  }
+
+  function updateMonthOptions() {
+    const monthFilter = document.getElementById("monthFilter");
+    monthFilter.innerHTML = "";
+
+    const months = [...new Set(expenses.map(exp => exp.monthKey))];
+
+    if (!months.includes(currentMonthKey)) {
+      months.push(currentMonthKey);
+    }
+
+    months.sort().reverse();
+
+    months.forEach(month => {
+      const option = document.createElement("option");
+      option.value = month;
+      option.textContent = month;
+      monthFilter.appendChild(option);
+    });
+
+    monthFilter.value = currentMonthKey;
+  }
+
+  function displayExpenses() {
+    const selectedMonth = document.getElementById("monthFilter").value;
+    const expenseList = document.getElementById("expenseList");
+
+    expenseList.innerHTML = "";
+
+    const filteredExpenses = expenses.filter(exp => exp.monthKey === selectedMonth);
+
+    let totalSpent = 0;
+
+    filteredExpenses.forEach(exp => {
+      totalSpent += exp.amount;
+
+      expenseList.innerHTML += `
+        <div class="expense-item">
+          <div>
+            <strong>${exp.itemName}</strong><br>
+            ${exp.day} | ${exp.dateTime}
+          </div>
+          <div>₹${exp.amount}</div>
+        </div>
+      `;
+    });
+
+    const budget = monthlyBudgets[selectedMonth] || 0;
+    const remainingBudget = budget - totalSpent;
+    const budgetUsed = budget > 0 ? ((totalSpent / budget) * 100).toFixed(2) : 0;
+
+    document.getElementById("budgetText").innerText = "₹" + budget;
+    document.getElementById("spentText").innerText = "₹" + totalSpent;
+    document.getElementById("remainingText").innerText = "₹" + remainingBudget;
+    document.getElementById("usedText").innerText = budgetUsed + "%";
+
+    const alertBox = document.getElementById("alertBox");
+
+    if (budgetUsed >= 70) {
+      alertBox.innerText = "🔴 RED ALERT: More than 70% budget used";
+      alertBox.style.background = "#fecaca";
+    } else if (budgetUsed >= 50) {
+      alertBox.innerText = "🟡 YELLOW ALERT: More than 50% budget used";
+      alertBox.style.background = "#fde68a";
+    } else if (budgetUsed >= 30) {
+      alertBox.innerText = "🟢 GREEN ALERT: More than 30% budget used";
+      alertBox.style.background = "#bbf7d0";
+    } else {
+      alertBox.innerText = "Budget is under control";
+      alertBox.style.background = "#bfdbfe";
+    }
+  }
+
+  function addExpense() {
+    const budget = Number(document.getElementById("monthlyBudget").value);
+    let itemName = document.getElementById("itemName").value;
+    itemName = itemName.charAt(0).toUpperCase() + itemName.slice(1).toLowerCase();
+    const amount = Number(document.getElementById("amount").value);
+
+    if (!budget || !itemName || !amount) {
+      alert("Please fill all fields");
+      return;
+    }
+
+    monthlyBudgets[currentMonthKey] = budget;
+
+    const now = new Date();
+    const day = now.toLocaleDateString("en-US", { weekday: "long" });
+    const dateTime = now.toLocaleString();
+
+    expenses.push({
+      itemName,
+      amount,
+      day,
+      dateTime,
+      monthKey: currentMonthKey
+    });
+
+    saveData();
+    updateMonthOptions();
+    displayExpenses();
+
+    document.getElementById("itemName").value = "";
+    document.getElementById("amount").value = "";
+  }
+
+  window.onload = function() {
+    if (monthlyBudgets[currentMonthKey]) {
+      document.getElementById("monthlyBudget").value = monthlyBudgets[currentMonthKey];
+    } else {
+      document.getElementById("monthlyBudget").value = "";
+    }
+
+    updateMonthOptions();
+    displayExpenses();
+  };
+</script>
+
+</body>
+</html>
+
